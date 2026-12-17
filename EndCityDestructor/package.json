@@ -1,0 +1,21 @@
+{
+  "name": "endcity-destructor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bedrock 1.20.0.01 End City structure laboratory — exact piece tree, 3D viewer, loot overview",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "data": "node tools/build_data.js"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^5.4.11"
+  }
+}
