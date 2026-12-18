@@ -219,7 +219,7 @@ export function rollChestLoot(loot, seed) {
         id: entry.name.replace(/^minecraft:/, ''),
         count: 1,
         enchanted: false,
-        enchantLevel: null,
+        levelRoll: null,
       };
       for (const fn of entry.functions || []) {
         if (fn.function === 'set_count') {
@@ -227,7 +227,9 @@ export function rollChestLoot(loot, seed) {
           item.count = uniformInt(fn.count.min, fn.count.max, rng);
         } else if (fn.function === 'enchant_with_levels') {
           item.enchanted = true;
-          item.enchantLevel = uniformInt(fn.levels.min, fn.levels.max, rng);
+          // deterministic enchant_with_levels roll (20..39); enchantment selection itself uses
+          // Random::getThreadLocal() in EnchantUtils::selectEnchantments and is NOT seed-derived
+          item.levelRoll = uniformInt(fn.levels.min, fn.levels.max, rng);
         }
       }
       items.push(item);
@@ -541,8 +543,9 @@ export function generateEndCity(data, seed64, chunkX, chunkZ, startY) {
         const wpos = [p.origin[0] + dx, p.origin[1] + dy, p.origin[2] + dz];
         if (inChunk(wpos)) prng.nextIntV();
       }
-      // markers: unordered_map iteration; reverse template insertion order is the closest match
-      for (let mi = tpl.markers.length - 1; mi >= 0; mi--) {
+      // markers: getMarkers() iteration order matches template block order (validated against
+      // real 1.20.0.01 server chest LootTableSeed values)
+      for (let mi = 0; mi < tpl.markers.length; mi++) {
         const m = tpl.markers[mi];
         const [dx, dy, dz] = rotVec(p.rot, m.p[0], m.p[1], m.p[2]);
         const wpos = [p.origin[0] + dx, p.origin[1] + dy, p.origin[2] + dz];
@@ -558,7 +561,7 @@ export function generateEndCity(data, seed64, chunkX, chunkZ, startY) {
     if (c.seed == null) { c.seed = 0; chestSeedExact = false; }
     c.items = data.loot ? rollChestLoot(data.loot, c.seed) : [];
   }
-  // chests with multiple chest markers in one chunk (ships) depend on unordered_map order; flag it
+  // informational: chunks holding more than one chest (seed sequence validated against the game)
   const multiChestChunks = chestChunks.filter(k => chests.filter(c => c.chunkX + ',' + c.chunkZ === k).length > 1);
 
   // ---- bounds & stats ----

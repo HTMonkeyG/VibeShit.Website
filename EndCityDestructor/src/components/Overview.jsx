@@ -5,7 +5,7 @@ const FAMILY_LABEL = { tower: '主塔', bridge: '廊桥', fat: '胖塔', house: 
 
 function ItemChip({ id, enchanted }) {
   const cls = enchanted ? 'item-chip enchanted' : 'item-chip';
-  return <span className={cls}>{itemName(id)}</span>;
+  return <span className={cls} title={enchanted ? '附魔词条由游戏线程随机决定，无法由种子推导' : undefined}>{itemName(id)}{enchanted ? ' ✦' : ''}</span>;
 }
 
 export default function Overview({ city, seedText, onLocate }) {
@@ -14,9 +14,9 @@ export default function Overview({ city, seedText, onLocate }) {
     const map = new Map();
     for (const c of city.chests) for (const it of c.items) {
       const key = it.id + (it.enchanted ? '|e' : '');
-      const rec = map.get(key) || { id: it.id, enchanted: it.enchanted, total: 0, count: 0, maxLevel: 0 };
+      const rec = map.get(key) || { id: it.id, enchanted: it.enchanted, total: 0, count: 0, maxRoll: 0 };
       rec.total += it.count; rec.count++;
-      rec.maxLevel = Math.max(rec.maxLevel, it.enchantLevel || 0);
+      rec.maxRoll = Math.max(rec.maxRoll, it.levelRoll || 0);
       map.set(key, rec);
     }
     return [...map.values()].sort((a, b) => b.total - a.total || a.id.localeCompare(b.id));
@@ -147,7 +147,7 @@ export default function Overview({ city, seedText, onLocate }) {
                       <li key={i}>
                         <span className={`item-dot ${it.enchanted ? 'ench' : ''}`} />
                         <span className="loot-name">{itemName(it.id)}</span>
-                        {it.enchanted && <span className="enchant-tag">附魔装备 · Lv.{it.enchantLevel}</span>}
+                        {it.enchanted && <span className="enchant-tag" title={`enchant_with_levels 等级 roll = ${it.levelRoll}；具体附魔词条由线程随机生成`}>附魔装备 · 随机词条</span>}
                         <span className="loot-count">×{it.count}</span>
                       </li>
                     ))}
@@ -164,7 +164,7 @@ export default function Overview({ city, seedText, onLocate }) {
                   {loot.map(r => (
                     <tr key={r.id + (r.enchanted ? 'e' : '')}>
                       <td>{itemName(r.id)} <span className="muted mono">{r.id}</span></td>
-                      <td>{r.enchanted ? `附魔装备（Lv.${r.maxLevel}）` : '普通物品'}</td>
+                      <td>{r.enchanted ? '附魔装备（词条随机）' : '普通物品'}</td>
                       <td className="num">{r.count}</td>
                       <td className="num">{r.total}</td>
                     </tr>
@@ -175,9 +175,11 @@ export default function Overview({ city, seedText, onLocate }) {
           </>
         )}
         <div className="note-strip">
-          <strong>计算口径：</strong>宝箱的 LootTableSeed 由末地维度的区块后处理随机（MT19937，按区块坐标重置）推导；物品按 Bedrock 1.20.0.01 的
-          <code>end_city_treasure</code> 掉落池权重、rolls 与 set_count 展开。附魔装备保留基础物品、数量与等级 roll，附魔词条本身未逐条展开；
-          同一区块中多个箱子标记（末地船双箱）的 <code>unordered_map</code> 遍历顺序按模板逆序近似。
+          <strong>计算口径：</strong>宝箱的 LootTableSeed 由末地维度的区块后处理随机（MT19937，按区块坐标重置）推导，已用原版 1.20.0.01 服务端实测
+          9 个宝箱逐箱核对一致（含同区块双箱的标记顺序）。掉落按 <code>end_city_treasure</code> 的池顺序、<code>bonusRolls</code> float、
+          <code>rolls</code> 整数区间、权重抽取与 <code>set_count</code> / <code>enchant_with_levels</code> 等级 roll 展开，基础物品与数量已通过实机漏斗取物核对一致。
+          附魔词条的选择在游戏内使用 <code>EnchantUtils::selectEnchantments → Random::getThreadLocal()</code>（由 <code>Random_device</code> 播种，不属于
+          LootTableSeed 随机流），因此具体附魔无法由种子推导，本页只保留“附魔装备”标记。同种普通物品在箱内会被随机拆分 / 合并堆叠（<code>shuffleAndSplitItems</code>），本页按独立 roll 列出、合计数量不变。
         </div>
       </section>
     </div>

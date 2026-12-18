@@ -24,6 +24,13 @@ npm run preview    # 预览 dist/
 
 `dist/` 已包含一次完整构建。`npm run data` 可重新从 `reference_templates/` 生成 `src/data/endcity.json`（模板与掉落表数据）。
 
+宝箱回归测试：
+
+```bash
+npx esbuild tools/verify_loot.mjs --bundle --platform=node --format=cjs --outfile=tools/_vl.cjs
+node tools/_vl.cjs      # 9/9 PASS：实测 LootTableSeed 与基础掉落完全一致
+```
+
 ## 目录
 
 ```
@@ -39,6 +46,7 @@ src/
 tools/
   build_data.js      解析 1.20.0.01 资源包 NBT → JSON
   nbt_dump.js        大端 NBT 解析器
+  verify_loot.mjs                                     对原版 1.20.0.01 服务端实测数据（9 个宝箱的种子与漏斗取物）的回归测试
   verify.mjs / invariants.mjs                         城市搜索、结构与 RNG 不变式检查脚本（开发期用 esbuild 打包到 Node 运行）
 reference_templates/ 从 bedrock-server-1.20.0.01.zip 提取的 endcity/*.nbt 与 loot 表（留档）
 DESIGN.md            NVIDIA 设计系统令牌与规则
@@ -92,13 +100,28 @@ DESIGN.md            NVIDIA 设计系统令牌与规则
 
 - 模板尺寸、旋转、方块与标记全部解析自 1.20.0.01 服务端资源包 `behavior_packs/vanilla/structures/endcity/*.nbt`。
 - `structure_block`（`mode=DATA`）为数据标记：`Chest`（下方 1 格变宝箱并设置 `loot_tables/chests/end_city_treasure.json`）、`Sentry`（潜影贝）、`Elytra`（鞘翅展示框）。
-- 宝箱 LootTableSeed：按 `TheEndGenerator::postProcess` 以区块后处理随机数（`levelSeedLow` 派生两个 `nextInt()` 奇数系数，再 `seed ^ (a*x + b*z)` 重置 MT19937）从 `StructureStart` 起始，按部件创建顺序对相交区块执行 `postProcess`：`placeInWorld` 为模板中带空 `Items` 的箱子方块实体消耗一次 `nextInt()`，随后 `_handleDataMarker("Chest…")` 再消耗一次 `nextInt()` 覆盖为最终种子。
-- 掉落：按 ChunkBase 逆向的 Bedrock 掉落池流程（每池 `nextFloat()`、rolls、权重 `nextInt(totalWeight)`、`set_count`、`enchant_with_levels` 等级 roll）展开。
+- **后处理与 Feature 顺序**（`TheEndGenerator::postProcess`）：
+  1. 以 `levelSeedLow` 构造 MT19937，取两个 `nextInt()`（`raw >>> 1`）生成奇数系数 `a,b`，再以 `levelSeedLow ^ (a*chunkX + b*chunkZ)` 重置 MT19937；
+  2. `WorldGenerator::postProcessStructureFeatures`：末地结构注册表只有 `EndCityFeature` 一项（`TheEndDimension::makeStructureFeatures`），按 `StructureFeature::postProcess → foreachIntersectingStructureStart → StructureStart::postProcess → TemplateStructurePiece::postProcess` 依次处理；
+  3. 之后才调用 `decorateWorldGenPostProcess`（`BiomeDecorationSystem::decorate` 的小型 Feature 通道）以及末地岛 / 紫颂 / 折跃门随机逻辑，它们复用同一个区块随机数，但发生在结构后处理之后，不影响宝箱种子。
+- **宝箱种子**：对每个相交区块，按部件创建顺序执行 `TemplateStructurePiece::postProcess`。`placeInWorld` 为落在该区块内的模板箱子方块实体（`fat_tower_top` 2 个、`third_floor_c` 1 个、`ship` 2 个，位于 0x08）各消耗一次 `nextInt()` 写入临时 `LootTableSeed`；随后 `_handleDataMarker("Chest…")` 按模板标记顺序（已验证与游戏内 `getMarkers` 迭代顺序一致）对区块内的每个 Chest 标记再消耗一次 `nextInt()`，覆盖为最终 `LootTableSeed` 并设置掉落表。哨兵 / 鞘翅标记不消耗随机数；`postProcessMobsAt` 生成潜影贝不消耗随机数。
+- **掉落表计算**（`LootTable::fill → getRandomItems → LootPool::addRandomItems`，随机流使用 LootTableSeed 初始化的 MT19937）：
+  - 每个池先调用一次 `bonusRolls.getFloat(random)`（消耗 1 个原始 32 位随机数，默认 bonus_rolls=0 也消耗）；
+  - `rolls.getInt(random)`：`floor(max)+1` 与 `floor(min)`，若 `min < max+1` 则消耗一次 `nextInt(max-min+1)`；fixed rolls 因此消耗一次 `nextInt(1)`；
+  - 每次 roll：`nextInt(totalWeight)` 按权重选条目；`empty` 条目直接结束本次 roll；
+  - 条目函数：`set_count` 调 `RandomValueBounds::getInt`；`enchant_with_levels` 调一次 `getInt(levels=20..39)` 得到附魔等级参数，然后 `EnchantUtils::randomlyEnchant → selectEnchantments`；
+  - 掉落后 `LootTable::fill` 才调用 `getAvailableSlots / shuffleAndSplitItems` 决定槽位与拆分，它们同样消耗随机数，但不改变物品构成与总数量。
+- **附魔词条为何不由种子决定**：`EnchantUtils::selectEnchantments` 使用 `Random::getThreadLocal()`，该线程局部 RNG 由 `_lambda_c5e437…` 以 `std::_Random_device()` 播种，既不属于 LootTableSeed 随机流，也与区块 / 世界种子无关。因此附魔装备的**基础物品、数量、等级 roll**可由种子确定，具体附魔词条与等级每次开箱由线程随机决定；应用只显示“附魔装备 · 随机词条”。
+- **实机验证**：用 `bedrock-server.exe 1.20.0.01`（种子 0，原版端）生成两座末地城（区块 (65,-19) 与 (-54,-55)），导出 LevelDB 方块实体与漏斗抽取结果：
+  - 9 个宝箱的 `LootTableSeed` 与引擎预测全部一致（含同区块双箱、`fat_tower_top` 跨区块双箱、`third_floor_c`、末地船双箱）；
+  - 9 个宝箱经漏斗实际取出的基础物品与数量，与 `rollChestLoot` 对对应种子的输出全部一致（仅槽位顺序不同）。
 
 ## 精度说明
 
 - **地形、城市位置与 Y、结构部件树、旋转、原点、包围盒、碰撞丢弃、带船判定**：100% 按 IDA 1.20.0.01 实现，经逐格 / 不变式对拍验证。
-- **宝箱掉落**：基础物品、数量、附魔等级 roll 已还原；附魔词条本身未展开。宝箱 LootTableSeed 的推导中，`_handleDataMarker` 的标记遍历顺序在引擎内是 `unordered_map`，同区块多箱（末地船双箱）时按模板标记逆序近似，因此船箱内容在极少数情况下可能与实际互换；这一点已在总览页脚注中向用户说明。
+- **宝箱种子、宝箱内基础物品与堆叠数量**：已与原版 1.20.0.01 服务端实测逐箱核对一致；附魔等级 roll 与随机流消耗按 IDA 还原。
+- **附魔词条**：游戏使用非种子决定的线程局部随机数，无法由种子推导；应用不伪造具体词条，仅标注“附魔装备 · 随机词条”（悬停可见确定性的等级 roll）。
+- **同区块多个末地城起点**：引擎按本座末地城的部件序列推导种子（实测城市均为单一起点覆盖）；若两座末地城的包围盒恰好压入同一宝箱区块，起点遍历顺序取决于世界生成先后，属于种子之外的加载顺序因素。
 - 3D 树状图的“轮廓盒”使用模板实际非空气方块的占位包络；碰撞使用二进制包围盒（较占位外扩 1 格），两者在界面中分别标注。
 
 ## 参考与致谢
