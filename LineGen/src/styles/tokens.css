@@ -1,0 +1,81 @@
+/*
+ * Design tokens from DESIGN.md: tesla (exported by getdesign.md).
+ * Universal Sans is unavailable, so every type token uses the single
+ * documented substitute stack (see DESIGN.md · Implementation notes).
+ */
+:root {
+  /* Colors */
+  --tesla-color-electric-blue: #3e6ae1;
+  --tesla-color-electric-blue-hover: #3459c4;
+  --tesla-color-pure-white: #ffffff;
+  --tesla-color-promo-blue: #3e6ae1;
+  --tesla-color-white-canvas: #ffffff;
+  --tesla-color-light-ash: #f4f4f4;
+  --tesla-color-carbon-dark: #171a20;
+  --tesla-color-graphite: #393c41;
+  --tesla-color-pewter: #5c5e62;
+  --tesla-color-silver-fog: #8e8e8e;
+  --tesla-color-cloud-gray: #eeeeee;
+  --tesla-color-pale-silver: #d0d1d2;
+
+  /* Font families */
+  --tesla-font-hero-title: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  --tesla-font-product-name: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  --tesla-font-nav-item: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  --tesla-font-body-text: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  --tesla-font-button-label: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  --tesla-font-sub-link: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  --tesla-font-promo-text: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  --tesla-font-category-label: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+
+  /* Type scale */
+  --tesla-text-hero-title: 40px;
+  --tesla-leading-hero-title: 1.2;
+  --tesla-font-weight-hero-title: 500;
+  --tesla-text-product-name: 17px;
+  --tesla-leading-product-name: 1.18;
+  --tesla-font-weight-product-name: 500;
+  --tesla-text-nav-item: 14px;
+  --tesla-leading-nav-item: 1.2;
+  --tesla-font-weight-nav-item: 500;
+  --tesla-text-body-text: 14px;
+  --tesla-leading-body-text: 1.43;
+  --tesla-font-weight-body-text: 400;
+  --tesla-text-button-label: 14px;
+  --tesla-leading-button-label: 1.2;
+  --tesla-font-weight-button-label: 500;
+  --tesla-text-sub-link: 14px;
+  --tesla-leading-sub-link: 1.43;
+  --tesla-font-weight-sub-link: 400;
+  --tesla-text-promo-text: 22px;
+  --tesla-leading-promo-text: 0.91;
+  --tesla-font-weight-promo-text: 400;
+  --tesla-text-category-label: 16px;
+  --tesla-font-weight-category-label: 500;
+
+  /* Radius scale (DESIGN.md · Border Radius Scale) */
+  --radius-sm: 4px;
+  --radius-card: 12px;
+
+  /* Spacing (8px base unit) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Motion (DESIGN.md · 0.33s) */
+  --dur: 0.33s;
+  --ease: cubic-bezier(0.5, 0, 0, 0.75);
+
+  /* Frosted surfaces (opacity-based elevation, no shadows) */
+  --frost-panel: rgba(255, 255, 255, 0.86);
+  --frost-bar: rgba(255, 255, 255, 0.92);
+  --tint-hover: rgba(23, 26, 32, 0.05);
+  --tint-active: rgba(23, 26, 32, 0.08);
+
+  /* Type roles */
+  --font-ui: var(--tesla-font-body-text);
+}
